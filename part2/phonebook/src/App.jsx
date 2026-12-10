@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import axios from 'axios'
 
 const Filter =({value, handler})=> {
   return <div>filter shown with: <input type="text" value={value} onChange={handler} /></div>
@@ -34,6 +35,12 @@ const App = () => {
   const [newName, setNewName] = useState('')
   const [newNumber, setNewNumber] = useState('')
   const [newFilter, setNewFilter] = useState('')
+
+  useEffect(() => {
+    axios
+      .get('http://localhost:3001/persons')
+      .then(response => setPersons(response.data))
+  })
   
   const handleFilterChange = event => setNewFilter(event.target.value)
   const handleNameChange = event => setNewName(event.target.value)
