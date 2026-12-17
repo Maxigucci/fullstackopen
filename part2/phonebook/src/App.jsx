@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import axios from 'axios'
+import phoneServices from './services/phone'
 
 const Filter =({value, handler})=> {
   return <div>filter shown with: <input type="text" value={value} onChange={handler} /></div>
@@ -19,9 +19,13 @@ const PersonForm =({onSubmit, nameValue, onNameChange, numberValue, onNumberChan
   )
 }
 
-const Persons =({persons, filter})=>{
+const Persons =({persons, filter, onPersonDelete})=>{
   return (
-    persons.filter(person => person.name.toLowerCase().includes(filter.toLowerCase())).map((person, i) => <p key={person.id}>{`${person.name} ${person.number}`}</p>)
+    persons
+      .filter(person => person.name.toLowerCase().includes(filter.toLowerCase()))
+      .map((person, i) => {
+      return <p key={person.id}>{`${person.name} ${person.number}`} <button onClick={() => onPersonDelete(person)}>delete</button></p>
+      })       
   )
 }
 
@@ -32,26 +36,41 @@ const App = () => {
   const [newFilter, setNewFilter] = useState('')
 
   useEffect(() => {
-    axios
-      .get('http://localhost:3001/persons')
-      .then(response => setPersons(response.data))
-  })
+    phoneServices
+      .getAll()
+      .then(initialPersons => {
+        setPersons(initialPersons)
+      })
+  }, [])
   
   const handleFilterChange = event => setNewFilter(event.target.value)
   const handleNameChange = event => setNewName(event.target.value)
   const handleNumberChange = event => setNewNumber(event.target.value)
+  const handleDelete = person => {
+    if (window.confirm(`Delete ${person.name}?`)) {
+      phoneServices
+        .deletePerson(person.id)
+        .then(() => setPersons(persons.filter(p => p.id !== person.id)))
+    }
+  }
 
   const addPerson = (event) => {
     event.preventDefault()
-
-    if(persons.some(person => person.name===newName)){
-      alert(`${newName} is already added to the phonebook`)
+    let person = persons.find(person => person.name === newName)
+    if(person){
+      if (window.confirm(`${newName} is already added to the phonebook, replace the old number with a new one?`)) {
+        phoneServices
+          .update({...person,number: newNumber}, person.id)
+          .then(returnedPerson => setPersons(persons.map(p => p.id === returnedPerson.id ? returnedPerson : p)))
+      }
     }else{
-      setPersons(persons.concat({name: newName, number: newNumber, id: persons.length+=1}))
+      phoneServices
+        .create({name: newName, number: newNumber})
+        .then(returnedPerson => setPersons(persons.concat(returnedPerson)))
     }
     setNewName(''); setNewNumber('')
   }
-
+  
   return (
     <div>
       <h2>Phonebook</h2>
@@ -59,7 +78,7 @@ const App = () => {
       <h2>add a new</h2>
       <PersonForm onSubmit={addPerson} nameValue={newName} onNameChange={handleNameChange} numberValue={newNumber} onNumberChange={handleNumberChange} />
       <h2>Numbers</h2>
-      <Persons persons={persons} filter={newFilter} />
+      <Persons persons={persons} filter={newFilter} onPersonDelete={handleDelete} />
     </div>
   )
 }
